@@ -30,6 +30,8 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+app.get('/', (req, res) => res.redirect('/admin'));
+
 app.use('/api', require('./routes/api'));
 app.use('/admin/api', require('./routes/admin'));
 app.use('/admin', express.static(path.join(__dirname, 'public/admin')));
