@@ -13,20 +13,30 @@ A shared JSON-blob data backend for small internal single-page apps (the kind th
   - All `/admin/api/*` routes require header `X-Admin-Token: <ADMIN_TOKEN env var>`
   - The admin page at `/admin` is a small HTML/JS UI over the same API — paste the admin token once, it's kept in the browser's own localStorage.
 
+## Running it
+
+`docker-compose.yml` bundles everything needed — Postgres, the API server, and the admin frontend — as one deployable unit. Postgres data persists in a named Docker volume (`db_data`) across restarts/redeploys.
+
+```
+cp .env.example .env   # fill in POSTGRES_PASSWORD and ADMIN_TOKEN
+docker compose up -d --build
+```
+
+The `app` container runs `db/migrate.js` (creates tables if they don't exist) on every boot, then starts the server. It waits for Postgres's healthcheck before starting.
+
 ## Environment variables
 
 See `.env.example`:
-- `DATABASE_URL` — Postgres connection string
+- `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` — used to provision the bundled Postgres container and build the app's connection string
 - `ADMIN_TOKEN` — secret required for all `/admin/api/*` routes and the admin page
-- `PORT` — defaults to 3000
+- `DATABASE_URL` / `PORT` — only needed if running `server.js` directly without Docker Compose (e.g. pointing at an external Postgres)
 
 ## Deploying (Coolify)
 
-1. Point a Coolify app at this repo, Dockerfile build.
-2. Attach/point it at a Postgres database, set `DATABASE_URL` accordingly.
-3. Set `ADMIN_TOKEN` to a long random secret.
-4. Deploy. On boot, the container runs `db/migrate.js` (creates tables if they don't exist) then starts the server.
-5. Visit `https://<your-domain>/admin`, paste in `ADMIN_TOKEN`, and register your first app to get its `app_key`.
+1. Point a Coolify app at this repo with **Docker Compose** as the build pack (not plain Dockerfile) so it picks up `docker-compose.yml` and runs both the `db` and `app` services together.
+2. Set `POSTGRES_PASSWORD` and `ADMIN_TOKEN` as env vars in Coolify (long random secrets) — `POSTGRES_USER`/`POSTGRES_DB` can keep their defaults or be overridden too.
+3. Make sure Coolify is configured to persist the `db_data` volume across deploys (this is Coolify's default behavior for named volumes).
+4. Deploy. Visit `https://<your-domain>/admin`, paste in `ADMIN_TOKEN`, and register your first app to get its `app_key`.
 
 ## Using it from a mini-app
 
