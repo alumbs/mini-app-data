@@ -26,7 +26,15 @@ router.get('/data', resolveApp, async (req, res) => {
   res.json(rows[0] ? rows[0].data : {});
 });
 
-router.put('/data', resolveApp, express.json({ limit: '2mb' }), async (req, res) => {
+function requireWriteKey(req, res, next) {
+  const writeKey = req.get('x-write-key');
+  if (!writeKey || writeKey !== req.app_.write_key) {
+    return res.status(403).json({ error: 'Missing or invalid X-Write-Key header.' });
+  }
+  next();
+}
+
+router.put('/data', resolveApp, requireWriteKey, express.json({ limit: '2mb' }), async (req, res) => {
   const data = req.body;
   if (data === undefined || typeof data !== 'object' || data === null) {
     return res.status(400).json({ error: 'Request body must be a JSON object or array.' });

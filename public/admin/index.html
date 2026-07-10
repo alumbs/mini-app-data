@@ -144,13 +144,17 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div class="font-semibold text-lg">${escapeHtml(app.name)}</div>
-              <div class="text-xs text-gray-400 font-mono mt-1">${escapeHtml(app.app_key)}</div>
+              <div class="text-xs text-gray-400 mt-1">App key (read access, safe to share):</div>
+              <div class="text-xs text-gray-300 font-mono">${escapeHtml(app.app_key)}</div>
+              <div class="text-xs text-gray-400 mt-1">Write key (keep private — required to save changes):</div>
+              <div class="text-xs text-amber-300 font-mono">${escapeHtml(app.write_key || '(none — regenerate to create one)')}</div>
               <div class="text-xs text-gray-500 mt-1">${app.allowed_origins.map(escapeHtml).join(', ') || 'no origins set'}</div>
               <div class="text-xs text-gray-600 mt-1">${app.has_data ? `data last updated ${escapeHtml(app.updated_at)}` : 'no data stored yet'}</div>
             </div>
             <div class="flex gap-2 flex-wrap">
               <button data-action="viewData" data-id="${app.id}" data-name="${escapeHtml(app.name)}" class="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 rounded-md">View/Edit Data</button>
               <button data-action="editApp" data-id="${app.id}" class="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 rounded-md">Edit</button>
+              <button data-action="regenerateWriteKey" data-id="${app.id}" data-name="${escapeHtml(app.name)}" class="px-3 py-1.5 text-sm bg-amber-700 hover:bg-amber-600 rounded-md">Regenerate Write Key</button>
               <button data-action="deleteApp" data-id="${app.id}" data-name="${escapeHtml(app.name)}" class="px-3 py-1.5 text-sm bg-red-700 hover:bg-red-600 rounded-md">Delete</button>
             </div>
           </div>
@@ -167,7 +171,19 @@
       if (action === 'editApp') openAppModal(btn.dataset.id);
       else if (action === 'deleteApp') deleteApp(btn.dataset.id, btn.dataset.name);
       else if (action === 'viewData') openDataModal(btn.dataset.id, btn.dataset.name);
+      else if (action === 'regenerateWriteKey') regenerateWriteKey(btn.dataset.id, btn.dataset.name);
     });
+
+    async function regenerateWriteKey(appId, name) {
+      if (!confirm(`Regenerate the write key for "${name}"? Any front-end currently using the old write key will lose write access until updated.`)) return;
+      try {
+        await api(`/apps/${appId}/regenerate-write-key`, { method: 'POST' });
+        showToast('Write key regenerated.');
+        loadApps();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
 
     // App modal
     const appModal = document.getElementById('appModal');

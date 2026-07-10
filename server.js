@@ -24,7 +24,7 @@ app.use('/api', (req, res, next) => {
     res.header('Access-Control-Allow-Origin', origin);
     res.header('Vary', 'Origin');
   }
-  res.header('Access-Control-Allow-Headers', 'Content-Type, X-App-Key');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, X-App-Key, X-Write-Key');
   res.header('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();

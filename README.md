@@ -5,13 +5,16 @@ A shared JSON-blob data backend for small internal single-page apps (the kind th
 ## How it works
 
 - Each registered app has one JSON blob (`app_data.data`), whatever shape that app wants internally (e.g. `{ orders: [...], settings: {...} }`).
+- Each app has two keys:
+  - `app_key` — public, read-only. Safe to embed in a page or share a link with — anyone with it can `GET` the app's data, nothing more.
+  - `write_key` — also technically visible in front-end code, but required on every `PUT`. The intent isn't to stop a determined attacker (it's still a client-side secret) — it's to stop a regular person with a shared read-only link from accidentally or casually mutating/deleting your data. Think of it as a "you need to opt in to editing" gate, not a cryptographic guarantee.
 - Public API (used by the mini-apps themselves):
-  - `GET /api/data` — header `X-App-Key: pub_xxx` → returns the app's JSON blob (`{}` if none yet)
-  - `PUT /api/data` — same header, JSON body → replaces the blob wholesale
-  - Both require the request's origin to be in that app's `allowed_origins` list, or they 403.
-- Admin API + page (`/admin`) — used to register new apps and generate their keys:
+  - `GET /api/data` — header `X-App-Key: pub_xxx` → returns the app's JSON blob (`{}` if none yet). Origin must be in `allowed_origins`, or 403.
+  - `PUT /api/data` — headers `X-App-Key: pub_xxx` and `X-Write-Key: wr_xxx` → replaces the blob wholesale. Origin check as above, plus `X-Write-Key` must match the app's current `write_key` or it 403s.
+- Admin API + page (`/admin`) — used to register new apps, view/regenerate their keys:
   - All `/admin/api/*` routes require header `X-Admin-Token: <ADMIN_TOKEN env var>`
   - The admin page at `/admin` is a small HTML/JS UI over the same API — paste the admin token once, it's kept in the browser's own localStorage.
+  - Each app card shows its `app_key` and `write_key`, with a "Regenerate Write Key" button — regenerating immediately invalidates the old write key (any front-end using the old one loses write access until updated with the new one).
 
 ## Running it
 
@@ -46,7 +49,7 @@ Passwords can safely contain any character — generate one with e.g. `node -e "
 Replace `localStorage.getItem`/`setItem` calls with:
 
 ```js
-const APP_KEY = 'pub_xxx'; // from the admin page
+const APP_KEY = 'pub_xxx';   // from the admin page — safe to hardcode, read-only
 const API_BASE = 'https://<your-domain>';
 
 async function loadData() {
@@ -55,10 +58,12 @@ async function loadData() {
   return res.json();
 }
 
-async function saveData(data) {
+// writeKey should come from wherever your app stores it (e.g. a prompt +
+// localStorage, so anyone with just the page link can't write without it).
+async function saveData(data, writeKey) {
   const res = await fetch(`${API_BASE}/api/data`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY },
+    headers: { 'Content-Type': 'application/json', 'X-App-Key': APP_KEY, 'X-Write-Key': writeKey },
     body: JSON.stringify(data)
   });
   if (!res.ok) throw new Error('Failed to save data');

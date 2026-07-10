@@ -23,9 +23,13 @@ function generateAppKey(name) {
   return `pub_${slug}_${crypto.randomBytes(4).toString('hex')}`;
 }
 
+function generateWriteKey() {
+  return `wr_${crypto.randomBytes(6).toString('hex')}`;
+}
+
 router.get('/apps', async (req, res) => {
   const { rows } = await pool.query(
-    `select a.id, a.app_key, a.name, a.allowed_origins, a.created_at,
+    `select a.id, a.app_key, a.write_key, a.name, a.allowed_origins, a.created_at,
             (ad.updated_at is not null) as has_data, ad.updated_at
      from apps a
      left join app_data ad on ad.app_id = a.id
@@ -44,11 +48,22 @@ router.post('/apps', async (req, res) => {
   }
 
   const appKey = generateAppKey(name);
+  const writeKey = generateWriteKey();
   const { rows } = await pool.query(
-    `insert into apps (app_key, name, allowed_origins) values ($1, $2, $3) returning *`,
-    [appKey, name, allowed_origins]
+    `insert into apps (app_key, write_key, name, allowed_origins) values ($1, $2, $3, $4) returning *`,
+    [appKey, writeKey, name, allowed_origins]
   );
   res.status(201).json(rows[0]);
+});
+
+router.post('/apps/:id/regenerate-write-key', async (req, res) => {
+  const writeKey = generateWriteKey();
+  const { rows } = await pool.query(
+    'update apps set write_key = $1 where id = $2 returning *',
+    [writeKey, req.params.id]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'App not found.' });
+  res.json(rows[0]);
 });
 
 router.patch('/apps/:id', async (req, res) => {
