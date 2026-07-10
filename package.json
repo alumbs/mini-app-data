@@ -1,0 +1,15 @@
+{
+  "name": "mini-app-data",
+  "version": "1.0.0",
+  "description": "Shared JSON-blob data backend for small internal front-end apps, with per-app public keys and origin allowlisting.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "migrate": "node db/migrate.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
+  }
+}

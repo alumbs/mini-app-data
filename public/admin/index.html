@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini App Data — Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <div class="max-w-4xl mx-auto p-6">
+    <h1 class="text-2xl sm:text-3xl font-bold mb-6">Mini App Data — Admin</h1>
+
+    <div id="tokenGate" class="p-4 rounded-md bg-gray-900 border border-gray-800 mb-6">
+      <label class="block text-sm font-medium mb-1">Admin token</label>
+      <div class="flex gap-2">
+        <input id="adminToken" type="password" class="flex-1 p-2 rounded-md bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Paste ADMIN_TOKEN" />
+        <button id="btnSaveToken" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md">Save</button>
+      </div>
+      <p id="tokenStatus" class="text-xs text-gray-400 mt-2"></p>
+    </div>
+
+    <div class="flex justify-end mb-4">
+      <button id="btnAddApp" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md">+ Add App</button>
+    </div>
+
+    <div id="appsList" class="space-y-3"></div>
+  </div>
+
+  <!-- Add/Edit App Modal -->
+  <div id="appModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-gray-900 border border-gray-800 rounded-md w-full max-w-md p-6">
+      <h2 id="appModalTitle" class="text-lg font-bold mb-4">Add App</h2>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">Name</label>
+          <input id="appName" type="text" class="w-full p-2 rounded-md bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. Auction Tracker" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Allowed origins (one per line)</label>
+          <textarea id="appOrigins" class="w-full h-24 p-2 rounded-md bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="https://alumbsinternalapps.example.com"></textarea>
+          <p class="text-xs text-gray-500 mt-1">Exact scheme + host, e.g. https://example.com (no trailing slash, no path).</p>
+        </div>
+      </div>
+      <div id="appModalError" class="text-sm text-red-400 mt-3 hidden"></div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="appModalCancel" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md">Cancel</button>
+        <button id="appModalSave" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- View/Edit Data Modal -->
+  <div id="dataModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-gray-900 border border-gray-800 rounded-md w-full max-w-2xl p-6">
+      <h2 id="dataModalTitle" class="text-lg font-bold mb-4">App Data</h2>
+      <textarea id="dataJson" class="w-full h-96 p-2 rounded-md bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs"></textarea>
+      <div id="dataModalError" class="text-sm text-red-400 mt-3 hidden"></div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="dataModalCancel" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md">Close</button>
+        <button id="dataModalSave" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-3 py-2 rounded bg-gray-800 text-gray-100 shadow hidden"></div>
+
+  <script>
+    const TOKEN_KEY = 'miniAppData.adminToken';
+    let editingAppId = null;
+    let dataModalAppId = null;
+
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    function showError(el, msg) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch('/admin/api' + path, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Token': getToken(),
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `Request failed (${res.status})`);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str == null ? '' : String(str);
+      return div.innerHTML;
+    }
+
+    document.getElementById('adminToken').value = getToken();
+
+    document.getElementById('btnSaveToken').addEventListener('click', () => {
+      localStorage.setItem(TOKEN_KEY, document.getElementById('adminToken').value.trim());
+      loadApps();
+    });
+
+    async function loadApps() {
+      const statusEl = document.getElementById('tokenStatus');
+      const listEl = document.getElementById('appsList');
+      try {
+        const apps = await api('/apps');
+        statusEl.textContent = 'Connected.';
+        statusEl.className = 'text-xs text-emerald-400 mt-2';
+        renderApps(apps);
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = 'text-xs text-red-400 mt-2';
+        listEl.innerHTML = '';
+      }
+    }
+
+    function renderApps(apps) {
+      const listEl = document.getElementById('appsList');
+      listEl.innerHTML = '';
+      if (apps.length === 0) {
+        listEl.innerHTML = '<p class="text-gray-400 text-sm">No apps registered yet.</p>';
+        return;
+      }
+      apps.forEach(app => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-md bg-gray-900 border border-gray-800';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="font-semibold text-lg">${escapeHtml(app.name)}</div>
+              <div class="text-xs text-gray-400 font-mono mt-1">${escapeHtml(app.app_key)}</div>
+              <div class="text-xs text-gray-500 mt-1">${app.allowed_origins.map(escapeHtml).join(', ') || 'no origins set'}</div>
+              <div class="text-xs text-gray-600 mt-1">${app.has_data ? `data last updated ${escapeHtml(app.updated_at)}` : 'no data stored yet'}</div>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button data-action="viewData" data-id="${app.id}" data-name="${escapeHtml(app.name)}" class="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 rounded-md">View/Edit Data</button>
+              <button data-action="editApp" data-id="${app.id}" class="px-3 py-1.5 text-sm bg-gray-700 hover:bg-gray-600 rounded-md">Edit</button>
+              <button data-action="deleteApp" data-id="${app.id}" data-name="${escapeHtml(app.name)}" class="px-3 py-1.5 text-sm bg-red-700 hover:bg-red-600 rounded-md">Delete</button>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'editApp') openAppModal(btn.dataset.id);
+      else if (action === 'deleteApp') deleteApp(btn.dataset.id, btn.dataset.name);
+      else if (action === 'viewData') openDataModal(btn.dataset.id, btn.dataset.name);
+    });
+
+    // App modal
+    const appModal = document.getElementById('appModal');
+    let currentApps = [];
+
+    async function openAppModal(appId) {
+      editingAppId = appId || null;
+      document.getElementById('appModalError').classList.add('hidden');
+      if (appId) {
+        const apps = await api('/apps');
+        const app = apps.find(a => a.id === appId);
+        document.getElementById('appModalTitle').textContent = 'Edit App';
+        document.getElementById('appName').value = app.name;
+        document.getElementById('appOrigins').value = app.allowed_origins.join('\n');
+      } else {
+        document.getElementById('appModalTitle').textContent = 'Add App';
+        document.getElementById('appName').value = '';
+        document.getElementById('appOrigins').value = '';
+      }
+      appModal.classList.remove('hidden');
+      appModal.classList.add('flex');
+    }
+
+    function closeAppModal() {
+      appModal.classList.add('hidden');
+      appModal.classList.remove('flex');
+      editingAppId = null;
+    }
+
+    document.getElementById('btnAddApp').addEventListener('click', () => openAppModal(null));
+    document.getElementById('appModalCancel').addEventListener('click', closeAppModal);
+
+    document.getElementById('appModalSave').addEventListener('click', async () => {
+      const name = document.getElementById('appName').value.trim();
+      const allowed_origins = document.getElementById('appOrigins').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+      const errEl = document.getElementById('appModalError');
+
+      if (!name) return showError(errEl, 'Name is required.');
+
+      try {
+        if (editingAppId) {
+          await api(`/apps/${editingAppId}`, { method: 'PATCH', body: JSON.stringify({ name, allowed_origins }) });
+          showToast('App updated.');
+        } else {
+          const created = await api('/apps', { method: 'POST', body: JSON.stringify({ name, allowed_origins }) });
+          showToast(`App created. Key: ${created.app_key}`);
+        }
+        closeAppModal();
+        loadApps();
+      } catch (err) {
+        showError(errEl, err.message);
+      }
+    });
+
+    async function deleteApp(appId, name) {
+      if (!confirm(`Delete "${name}" and all its stored data? This can't be undone.`)) return;
+      try {
+        await api(`/apps/${appId}`, { method: 'DELETE' });
+        showToast('App deleted.');
+        loadApps();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    // Data modal
+    const dataModal = document.getElementById('dataModal');
+
+    async function openDataModal(appId, name) {
+      dataModalAppId = appId;
+      document.getElementById('dataModalTitle').textContent = `Data — ${name}`;
+      document.getElementById('dataModalError').classList.add('hidden');
+      try {
+        const data = await api(`/apps/${appId}/data`);
+        document.getElementById('dataJson').value = JSON.stringify(data, null, 2);
+        dataModal.classList.remove('hidden');
+        dataModal.classList.add('flex');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    document.getElementById('dataModalCancel').addEventListener('click', () => {
+      dataModal.classList.add('hidden');
+      dataModal.classList.remove('flex');
+      dataModalAppId = null;
+    });
+
+    document.getElementById('dataModalSave').addEventListener('click', async () => {
+      const errEl = document.getElementById('dataModalError');
+      let parsed;
+      try {
+        parsed = JSON.parse(document.getElementById('dataJson').value);
+      } catch (err) {
+        return showError(errEl, 'Invalid JSON: ' + err.message);
+      }
+      try {
+        await api(`/apps/${dataModalAppId}/data`, { method: 'PUT', body: JSON.stringify(parsed) });
+        showToast('Data saved.');
+        loadApps();
+      } catch (err) {
+        showError(errEl, err.message);
+      }
+    });
+
+    if (getToken()) loadApps();
+  </script>
+</body>
+</html>
