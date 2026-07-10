@@ -27,9 +27,11 @@ The `app` container runs `db/migrate.js` (creates tables if they don't exist) on
 ## Environment variables
 
 See `.env.example`:
-- `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` — used to provision the bundled Postgres container and build the app's connection string
+- `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` — used to provision the bundled Postgres container; `docker-compose.yml` passes these to the app as discrete `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`/`PGDATABASE` env vars (not a hand-built connection-string URL, since special characters like `#` or `@` in the password would break URL parsing)
 - `ADMIN_TOKEN` — secret required for all `/admin/api/*` routes and the admin page
-- `DATABASE_URL` / `PORT` — only needed if running `server.js` directly without Docker Compose (e.g. pointing at an external Postgres)
+- `DATABASE_URL` / `PORT` — only needed if running `server.js` directly without Docker Compose (e.g. pointing at an external Postgres); `PGHOST` etc. take priority over `DATABASE_URL` if both are set
+
+Passwords can safely contain any character — generate one with e.g. `node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`.
 
 ## Deploying (Coolify)
 

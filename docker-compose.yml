@@ -21,7 +21,11 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-miniappdata}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-miniappdata}
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-miniappdata}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-miniappdata}
       ADMIN_TOKEN: ${ADMIN_TOKEN}
       PORT: 3000
     expose:

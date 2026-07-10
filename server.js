@@ -6,8 +6,8 @@ const { requestOrigin } = require('./lib/origin');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-if (!process.env.DATABASE_URL) {
-  console.error('DATABASE_URL env var is required.');
+if (!process.env.PGHOST && !process.env.DATABASE_URL) {
+  console.error('Either PGHOST (+ PGUSER/PGPASSWORD/PGDATABASE) or DATABASE_URL env var is required.');
   process.exit(1);
 }
 if (!process.env.ADMIN_TOKEN) {
