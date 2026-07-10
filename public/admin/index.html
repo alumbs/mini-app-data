@@ -145,10 +145,25 @@
             <div>
               <div class="font-semibold text-lg">${escapeHtml(app.name)}</div>
               <div class="text-xs text-gray-400 mt-1">App key (read access, safe to share):</div>
-              <div class="text-xs text-gray-300 font-mono">${escapeHtml(app.app_key)}</div>
+              <div class="text-xs text-gray-300 font-mono flex items-center gap-1">
+                ${escapeHtml(app.app_key)}
+                <button data-action="copy" data-value="${escapeHtml(app.app_key)}" title="Copy app key" class="text-gray-400 hover:text-gray-200">📋</button>
+              </div>
               <div class="text-xs text-gray-400 mt-1">Write key (keep private — required to save changes):</div>
-              <div class="text-xs text-amber-300 font-mono">${escapeHtml(app.write_key || '(none — regenerate to create one)')}</div>
-              <div class="text-xs text-gray-500 mt-1">${app.allowed_origins.map(escapeHtml).join(', ') || 'no origins set'}</div>
+              <div class="text-xs text-amber-300 font-mono flex items-center gap-1">
+                ${escapeHtml(app.write_key || '(none — regenerate to create one)')}
+                ${app.write_key ? `<button data-action="copy" data-value="${escapeHtml(app.write_key)}" title="Copy write key" class="text-gray-400 hover:text-gray-200">📋</button>` : ''}
+              </div>
+              <div class="text-xs text-gray-500 mt-1 space-y-0.5">
+                ${app.allowed_origins.length
+                  ? app.allowed_origins.map(o => `
+                    <div class="flex items-center gap-1">
+                      <span class="font-mono">${escapeHtml(o)}</span>
+                      <button data-action="copy" data-value="${escapeHtml(o)}" title="Copy origin URL" class="text-gray-400 hover:text-gray-200">📋</button>
+                    </div>
+                  `).join('')
+                  : 'no origins set'}
+              </div>
               <div class="text-xs text-gray-600 mt-1">${app.has_data ? `data last updated ${escapeHtml(app.updated_at)}` : 'no data stored yet'}</div>
             </div>
             <div class="flex gap-2 flex-wrap">
@@ -172,7 +187,17 @@
       else if (action === 'deleteApp') deleteApp(btn.dataset.id, btn.dataset.name);
       else if (action === 'viewData') openDataModal(btn.dataset.id, btn.dataset.name);
       else if (action === 'regenerateWriteKey') regenerateWriteKey(btn.dataset.id, btn.dataset.name);
+      else if (action === 'copy') copyToClipboard(btn.dataset.value);
     });
+
+    async function copyToClipboard(value) {
+      try {
+        await navigator.clipboard.writeText(value);
+        showToast('Copied.');
+      } catch (err) {
+        showToast('Could not copy — copy it manually.');
+      }
+    }
 
     async function regenerateWriteKey(appId, name) {
       if (!confirm(`Regenerate the write key for "${name}"? Any front-end currently using the old write key will lose write access until updated.`)) return;
