@@ -36,7 +36,8 @@ See `.env.example`:
 1. Point a Coolify app at this repo with **Docker Compose** as the build pack (not plain Dockerfile) so it picks up `docker-compose.yml` and runs both the `db` and `app` services together.
 2. Set `POSTGRES_PASSWORD` and `ADMIN_TOKEN` as env vars in Coolify (long random secrets) — `POSTGRES_USER`/`POSTGRES_DB` can keep their defaults or be overridden too.
 3. Make sure Coolify is configured to persist the `db_data` volume across deploys (this is Coolify's default behavior for named volumes).
-4. Deploy. Visit `https://<your-domain>/admin`, paste in `ADMIN_TOKEN`, and register your first app to get its `app_key`.
+4. The `app` service only `expose`s port 3000 to the internal Docker network (not published to the host), so it won't collide with anything else already using that port on the server. Coolify auto-detects the exposed port and routes your assigned domain to it via its own proxy.
+5. Deploy. Visit `https://<your-domain>/admin`, paste in `ADMIN_TOKEN`, and register your first app to get its `app_key`.
 
 ## Using it from a mini-app
 
