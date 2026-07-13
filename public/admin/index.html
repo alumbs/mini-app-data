@@ -93,6 +93,13 @@ You are helping integrate a small front-end app with **mini-app-data**, a shared
 JSON-blob backend. Read this whole document, then follow the "Onboarding steps"
 at the bottom — ask the user the listed questions before writing any code.
 
+The user has already (or will separately) register this app in the
+mini-app-data admin dashboard themselves — naming the app and setting its
+allowed origins is done there, by them, not by you. Do not ask what the app
+should be called or what origin it's served from; those aren't your concern.
+Your only job is: get the base URL and the two keys from the user, then wire
+up load/save code against the API below.
+
 ## What this backend is
 
 mini-app-data stores exactly one JSON blob per registered app. There is no
@@ -138,19 +145,22 @@ PUT  /api/data
 There is no partial update. To change one field, fetch the current blob,
 modify it in memory, then PUT the whole thing back.
 
-## Origin allowlisting
+## Origin allowlisting (context only — not your job to set up)
 
-Every app has a list of allowed_origins (exact scheme://host, no path, no
-trailing slash — e.g. https://example.com). Requests are checked against the
-browser's Origin header (or Referer as a fallback). A request from any
-origin not on that list is rejected, regardless of whether the keys are
-correct. This means:
+Every app has a list of allowed_origins (exact scheme://host) that the user
+configures in the mini-app-data admin dashboard when they register the app —
+not something you need to ask about or set. Requests are checked against the
+browser's Origin header (or Referer as a fallback); a request from any origin
+not on that list is rejected regardless of whether the keys are correct.
 
-- The app must be registered (via the mini-app-data admin dashboard) with the
-  exact origin(s) it will actually be served from before it can talk to the API.
-- Calling the API from a Node script, curl, or any non-browser context has no
-  Origin header by default — send one manually (-H "Origin: https://...")
-  matching an allowed origin if you need to seed/test data outside a browser.
+This matters to you only as a debugging fact: if a request 403s with "Origin
+not allowed" even though the keys look right, the origin the app is actually
+served from doesn't match what's registered — tell the user to check/update
+it in the admin dashboard themselves, don't try to fix it from your end.
+
+One practical note: calling the API from a Node script, curl, or any
+non-browser context sends no Origin header by default — send one manually
+(-H "Origin: https://...") if you need to seed/test data outside a browser.
 
 ## Where the keys should live
 
@@ -189,27 +199,29 @@ Do not assume which one is wanted — ask (see onboarding steps below).
 
 ## Onboarding steps (do these before writing code)
 
-Ask the user, one at a time, and wait for answers:
+Assume the user has already registered (or will register) this app in the
+mini-app-data admin dashboard on their own — do not ask about the app's name
+or its allowed origins, that's their setup, not yours. Ask only:
 
-1. **What should this app be called?** (used as the mini-app-data app name)
-2. **What origin(s) will this app be served from?** (exact scheme://host,
-   e.g. https://example.com — needed to register allowed_origins)
-3. **Should the app_key (read access) be embedded in the page, or entered
-   by the user and stored in localStorage?**
-4. **Should the write_key be embedded in the page, or entered by the user
-   and stored in localStorage?** (Independent of the answer to #3 — a page
-   can have an embedded read key but still require the write key to be
-   entered by hand, or vice versa.)
+1. **What's the mini-app-data base URL (API endpoint) to use?** (defaults to
+   ${base} unless the user says otherwise)
+2. **What are the app_key and write_key for this app?** (from the admin
+   dashboard — if the user hasn't registered the app yet, tell them to do
+   that first and come back with both keys)
+3. **Should the app_key (read access) be embedded directly in the app's
+   code, or should the app show a UI field for the user to paste it into
+   (stored in localStorage)?**
+4. **Should the write_key be embedded directly in the app's code, or should
+   the app show a UI field for the user to paste it into (stored in
+   localStorage)?** (Independent of the answer to #3 — a page can have an
+   embedded read key but still require the write key to be entered by hand,
+   or vice versa.)
 5. **What should the JSON blob look like?** — get a rough sense of the data
    the app needs to persist, so you can propose a shape before writing code.
 
-Once you have these answers:
-
-- Tell the user to register the app via the mini-app-data admin dashboard
-  (${base}/admin) with the name and origins from steps 1–2, and to send
-  you the resulting app_key and write_key.
-- Build the app's load/save functions per the API above, embedding or
-  prompting for each key per the user's answers to steps 3–4.
+Once you have these answers, build the app's load/save functions per the API
+above: embed each key directly in the code, or add a UI input + localStorage
+for it, per the user's answers to steps 3–4.
 `;
     }
 
