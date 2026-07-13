@@ -31,7 +31,8 @@
       <p id="tokenStatus" class="text-xs text-gray-400 mt-2"></p>
     </div>
 
-    <div class="flex justify-end mb-4">
+    <div class="flex justify-between items-center gap-3 mb-4">
+      <input id="appSearch" type="text" placeholder="Search apps by name…" class="flex-1 max-w-sm p-2 rounded-md bg-gray-800 border border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
       <button id="btnAddApp" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-md">+ Add App</button>
     </div>
 
@@ -267,14 +268,16 @@ for it, per the user's answers to steps 3–4.
       loadApps();
     });
 
+    let allApps = [];
+
     async function loadApps() {
       const statusEl = document.getElementById('tokenStatus');
       const listEl = document.getElementById('appsList');
       try {
-        const apps = await api('/apps');
+        allApps = await api('/apps');
         statusEl.textContent = 'Connected.';
         statusEl.className = 'text-xs text-emerald-400 mt-2';
-        renderApps(apps);
+        renderApps(filterApps(allApps, document.getElementById('appSearch').value));
       } catch (err) {
         statusEl.textContent = err.message;
         statusEl.className = 'text-xs text-red-400 mt-2';
@@ -282,11 +285,25 @@ for it, per the user's answers to steps 3–4.
       }
     }
 
+    function filterApps(apps, query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return apps;
+      return apps.filter(app => app.name.toLowerCase().includes(q));
+    }
+
+    document.getElementById('appSearch').addEventListener('input', (e) => {
+      renderApps(filterApps(allApps, e.target.value));
+    });
+
     function renderApps(apps) {
       const listEl = document.getElementById('appsList');
       listEl.innerHTML = '';
-      if (apps.length === 0) {
+      if (allApps.length === 0) {
         listEl.innerHTML = '<p class="text-gray-400 text-sm">No apps registered yet.</p>';
+        return;
+      }
+      if (apps.length === 0) {
+        listEl.innerHTML = '<p class="text-gray-400 text-sm">No apps match your search.</p>';
         return;
       }
       apps.forEach(app => {
